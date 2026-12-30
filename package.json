@@ -27,6 +27,7 @@
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
+    "vscode:prepublish": "pnpm build",
     "package": "vsce package --no-dependencies",
     "publish:vsce": "vsce publish --no-dependencies",
     "publish:openvsx": "ovsx publish -i hlchunk-vsc-*.vsix",
@@ -44,7 +45,105 @@
     "oxlint-tsgolint": "^7.0.2005",
     "typescript": "^5.9.3"
   },
-  "contributes": {},
+  "contributes": {
+    "commands": [
+      {
+        "command": "hlchunk.enable",
+        "title": "HLChunk: Enable"
+      },
+      {
+        "command": "hlchunk.disable",
+        "title": "HLChunk: Disable"
+      },
+      {
+        "command": "hlchunk.toggle",
+        "title": "HLChunk: Toggle"
+      }
+    ],
+    "configuration": {
+      "title": "HLChunk",
+      "properties": {
+        "hlchunk.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable chunk highlighting."
+        },
+        "hlchunk.color": {
+          "type": "string",
+          "default": "#806d9c",
+          "description": "Color of the chunk border."
+        },
+        "hlchunk.errorColor": {
+          "type": "string",
+          "default": "#c21f30",
+          "description": "Color of the chunk border when the block has unbalanced delimiters."
+        },
+        "hlchunk.chars": {
+          "type": "object",
+          "description": "Characters used to draw the chunk border.",
+          "default": {
+            "leftTop": "╭",
+            "horizontalLine": "─",
+            "verticalLine": "│",
+            "leftBottom": "╰",
+            "leftArrow": "─",
+            "rightArrow": ">"
+          },
+          "properties": {
+            "leftTop": {
+              "type": "string",
+              "description": "Top-left corner character."
+            },
+            "horizontalLine": {
+              "type": "string",
+              "description": "Horizontal line character."
+            },
+            "verticalLine": {
+              "type": "string",
+              "description": "Vertical line character."
+            },
+            "leftBottom": {
+              "type": "string",
+              "description": "Bottom-left corner character."
+            },
+            "leftArrow": {
+              "type": "string",
+              "description": "End of the top connector."
+            },
+            "rightArrow": {
+              "type": "string",
+              "description": "End of the bottom connector."
+            }
+          }
+        },
+        "hlchunk.delay": {
+          "type": "number",
+          "default": 40,
+          "minimum": 0,
+          "description": "Debounce delay in milliseconds before updating decorations."
+        },
+        "hlchunk.maxFileSize": {
+          "type": "number",
+          "default": 1048576,
+          "minimum": 0,
+          "description": "Skip files larger than this size in bytes."
+        },
+        "hlchunk.excludeLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "markdown",
+            "plaintext",
+            "log",
+            "git-commit"
+          ],
+          "description": "Language IDs for which chunk highlighting is disabled."
+        }
+      }
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],

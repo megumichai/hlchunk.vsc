@@ -14,7 +14,6 @@ export interface Config {
   color: string
   errorColor: string
   chars: Chars
-  straight: boolean
   delay: number
   maxFileSize: number
   excludeLanguages: string[]
@@ -36,7 +35,6 @@ export function getConfig(uri?: vscode.Uri): Config {
     color: cfg.get<string>('color', '#806d9c'),
     errorColor: cfg.get<string>('errorColor', '#c21f30'),
     chars: { ...DEFAULT_CHARS, ...cfg.get<Partial<Chars>>('chars', {}) },
-    straight: cfg.get<boolean>('straight', false),
     delay: cfg.get<number>('delay', 40),
     maxFileSize: cfg.get<number>('maxFileSize', 1048576),
     excludeLanguages: cfg.get<string[]>('excludeLanguages', [

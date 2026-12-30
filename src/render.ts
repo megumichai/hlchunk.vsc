@@ -46,9 +46,7 @@ export function buildDecorations(
 ): vscode.DecorationOptions[] {
   const document = editor.document
   const tabSize = typeof editor.options.tabSize === 'number' ? editor.options.tabSize : 4
-  const startCol = config.straight
-    ? Math.max(Math.min(chunk.begIndent, chunk.endIndent), 0)
-    : Math.max(Math.min(chunk.begIndent, chunk.endIndent) - tabSize, 0)
+  const startCol = Math.max(Math.min(chunk.begIndent, chunk.endIndent) - tabSize, 0)
   const { chars } = config
   const options: vscode.DecorationOptions[] = []
 
@@ -63,7 +61,7 @@ export function buildDecorations(
     options.push({ range, renderOptions: { before: { contentText: padding + text } } })
   }
 
-  if (!config.straight && chunk.begIndent > startCol) {
+  if (chunk.begIndent > startCol) {
     add(
       chunk.startLine,
       startCol,
@@ -82,7 +80,7 @@ export function buildDecorations(
     add(line, startCol, chars.verticalLine)
   }
 
-  if (!config.straight && chunk.endIndent > startCol) {
+  if (chunk.endIndent > startCol) {
     add(
       chunk.endLine,
       startCol,
