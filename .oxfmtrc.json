@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": ["node_modules", "dist", "*.vsix"],
+  "sortImports": true,
+  "sortPackageJson": true,
+  "semi": false,
+  "singleQuote": true,
+  "endOfLine": "lf"
+}

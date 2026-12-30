@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+*.vsix
+.vscode-test/
+*.tsbuildinfo
+*.tsbuildinfo.*
+.idea/
+.DS_Store
+*.sw?

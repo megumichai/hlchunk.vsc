@@ -1,0 +1,48 @@
+{
+  "name": "hlchunk-vsc",
+  "displayName": "hlchunk",
+  "version": "0.0.0",
+  "description": "Highlight the code chunk around the cursor, like hlchunk.nvim",
+  "categories": [
+    "Visualization"
+  ],
+  "license": "MIT",
+  "publisher": "your-publisher",
+  "type": "module",
+  "main": "./out/extension.js",
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "typecheck": "tsc --noEmit -p ./",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "package": "vsce package --no-dependencies",
+    "publish:vsce": "vsce publish --no-dependencies",
+    "publish:openvsx": "ovsx publish -i my-vscode-ext-*.vsix",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
+    "ovsx": "^1.5.0",
+    "oxfmt": "^0.76.0",
+    "oxlint": "^1.91.0",
+    "oxlint-tsgolint": "^7.0.2005",
+    "typescript": "^5.9.3"
+  },
+  "contributes": {},
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "engines": {
+    "node": ">=20",
+    "vscode": "^1.85.0"
+  },
+  "packageManager": "pnpm@10.34.9"
+}

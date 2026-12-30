@@ -1,0 +1,15 @@
+.github/**
+.husky/**
+.vscode/**
+.vscode-test/**
+.editorconfig
+.gitattributes
+.gitignore
+.oxfmtrc.json
+.oxlintrc.json
+lint-staged.config.js
+src/**
+tsconfig.json
+node_modules/**
+*.map
+*.vsix
