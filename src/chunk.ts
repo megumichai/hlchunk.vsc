@@ -13,11 +13,19 @@ interface Pair {
   openLine: number
   openCol: number
   closeLine: number
+  closeCol: number
   unmatched: boolean
+}
+
+interface ArrowToken {
+  line: number
+  char: number
 }
 
 interface ScanResult {
   pairs: Pair[]
+  arrows: ArrowToken[]
+  arrowRanges: ChunkRange[]
   indents: number[]
   blank: boolean[]
 }
@@ -164,6 +172,7 @@ type ScannerState =
 function scanDocument(document: vscode.TextDocument, tabSize: number): ScanResult {
   const lineCount = document.lineCount
   const pairs: Pair[] = []
+  const arrows: ArrowToken[] = []
   const stack: Pair[] = []
   const indents = Array.from({ length: lineCount }, () => 0)
   const blank = Array.from({ length: lineCount }, () => false)
@@ -256,12 +265,19 @@ function scanDocument(document: vscode.TextDocument, tabSize: number): ScanResul
         continue
       }
 
+      if (text.startsWith('=>', i)) {
+        arrows.push({ line, char: i })
+        i++
+        regexAllowed = true
+        continue
+      }
       if (ch === '{' || ch === '[' || ch === '(') {
         const pair: Pair = {
           char: ch,
           openLine: line,
           openCol: i,
           closeLine: -1,
+          closeCol: -1,
           unmatched: false,
         }
         stack.push(pair)
@@ -284,6 +300,7 @@ function scanDocument(document: vscode.TextDocument, tabSize: number): ScanResul
           }
           const pair = stack[matchIndex]
           pair.closeLine = line
+          pair.closeCol = i
           stack.length = matchIndex
         }
         regexAllowed = false
@@ -305,7 +322,126 @@ function scanDocument(document: vscode.TextDocument, tabSize: number): ScanResul
     pair.unmatched = true
   }
 
-  return { pairs, indents, blank }
+  return {
+    pairs,
+    arrows,
+    arrowRanges: buildArrowRanges(document, pairs, arrows, indents, blank),
+    indents,
+    blank,
+  }
+}
+
+function findBodyStart(
+  document: vscode.TextDocument,
+  line: number,
+  col: number,
+): { line: number; col: number; char: string } | undefined {
+  for (let l = line; l < document.lineCount; l++) {
+    const text = document.lineAt(l).text
+    let c = l === line ? col : 0
+    while (c < text.length && (text[c] === ' ' || text[c] === '\t')) {
+      c++
+    }
+    if (c < text.length) {
+      return { line: l, col: c, char: text[c] }
+    }
+  }
+  return undefined
+}
+
+function buildArrowRanges(
+  document: vscode.TextDocument,
+  pairs: Pair[],
+  arrows: ArrowToken[],
+  indents: number[],
+  blank: boolean[],
+): ChunkRange[] {
+  if (arrows.length === 0) {
+    return []
+  }
+  const pairByOpen = new Map<string, Pair>()
+  const pairByClose = new Map<string, Pair>()
+  for (const pair of pairs) {
+    pairByOpen.set(`${pair.openLine}:${pair.openCol}`, pair)
+    pairByClose.set(`${pair.closeLine}:${pair.closeCol}`, pair)
+  }
+
+  const ranges: ChunkRange[] = []
+  for (const arrow of arrows) {
+    const body = findBodyStart(document, arrow.line, arrow.char + 2)
+    if (!body) {
+      continue
+    }
+    let endLine = -1
+    let hasError = false
+    if (body.char === '{' || body.char === '(' || body.char === '[') {
+      const pair = pairByOpen.get(`${body.line}:${body.col}`)
+      if (pair) {
+        endLine = pair.closeLine
+        hasError = pair.unmatched
+      }
+    } else {
+      const arrowIndent = indents[arrow.line]
+      const relevant = pairs.filter(
+        (pair) => !pair.unmatched && pair.openLine >= arrow.line && pair.closeLine > pair.openLine,
+      )
+      endLine = body.line
+      for (let j = body.line; j < document.lineCount; j++) {
+        let outer: Pair | undefined
+        for (const pair of relevant) {
+          if (
+            pair.openLine <= j &&
+            j <= pair.closeLine &&
+            (!outer || pair.closeLine > outer.closeLine)
+          ) {
+            outer = pair
+          }
+        }
+        if (outer) {
+          endLine = outer.closeLine
+          j = outer.closeLine
+        } else {
+          endLine = j
+        }
+        if (document.lineAt(endLine).text.trim().endsWith(';')) {
+          break
+        }
+        let next = endLine + 1
+        while (next < document.lineCount && blank[next]) {
+          next++
+        }
+        if (
+          next >= document.lineCount ||
+          (Number.isFinite(arrowIndent) && indents[next] <= arrowIndent)
+        ) {
+          break
+        }
+      }
+    }
+    if (endLine < 0) {
+      continue
+    }
+
+    let startLine = arrow.line
+    const prefix = document.lineAt(arrow.line).text.slice(0, arrow.char).trimEnd()
+    if (prefix.endsWith(')')) {
+      const paren = pairByClose.get(`${arrow.line}:${prefix.length - 1}`)
+      if (paren && paren.openLine < startLine) {
+        startLine = paren.openLine
+      }
+    }
+    if (endLine <= startLine) {
+      continue
+    }
+    ranges.push({
+      startLine,
+      endLine,
+      begIndent: indents[startLine],
+      endIndent: indents[endLine],
+      hasError,
+    })
+  }
+  return ranges
 }
 
 const cache = new WeakMap<vscode.TextDocument, { version: number; result: ScanResult }>()
@@ -389,26 +525,40 @@ function findIndentChunk(
   }
 }
 
-function findBraceChunk(
+function findBraceChunks(
   document: vscode.TextDocument,
   scan: ScanResult,
   cursorLine: number,
   tabSize: number,
-): ChunkRange | undefined {
-  for (let i = scan.pairs.length - 1; i >= 0; i--) {
-    const pair = scan.pairs[i]
+): ChunkRange[] {
+  const result: ChunkRange[] = []
+  for (const pair of scan.pairs) {
     const endLine = pair.closeLine
     if (pair.openLine <= cursorLine && endLine >= cursorLine && endLine > pair.openLine) {
-      return {
+      result.push({
         startLine: pair.openLine,
         endLine,
         begIndent: visualIndent(document.lineAt(pair.openLine).text, tabSize),
         endIndent: visualIndent(document.lineAt(endLine).text, tabSize),
         hasError: pair.unmatched,
-      }
+      })
     }
   }
-  return undefined
+  return result
+}
+
+function pickInnermost(candidates: ChunkRange[]): ChunkRange | undefined {
+  let best: ChunkRange | undefined
+  for (const candidate of candidates) {
+    if (
+      !best ||
+      candidate.startLine > best.startLine ||
+      (candidate.startLine === best.startLine && candidate.endLine < best.endLine)
+    ) {
+      best = candidate
+    }
+  }
+  return best
 }
 
 export function findChunk(
@@ -417,14 +567,14 @@ export function findChunk(
   tabSize: number,
 ): ChunkRange | undefined {
   const scan = getScanResult(document, tabSize)
+  const block = pickInnermost([
+    ...findBraceChunks(document, scan, cursorLine, tabSize),
+    ...scan.arrowRanges.filter(
+      (range) => range.startLine <= cursorLine && cursorLine <= range.endLine,
+    ),
+  ])
   if (INDENT_LANGUAGES.has(document.languageId)) {
-    return (
-      findIndentChunk(document, scan, cursorLine) ??
-      findBraceChunk(document, scan, cursorLine, tabSize)
-    )
+    return findIndentChunk(document, scan, cursorLine) ?? block
   }
-  return (
-    findBraceChunk(document, scan, cursorLine, tabSize) ??
-    findIndentChunk(document, scan, cursorLine)
-  )
+  return block ?? findIndentChunk(document, scan, cursorLine)
 }
