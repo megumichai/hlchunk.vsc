@@ -1,7 +1,7 @@
 {
   "name": "hlchunk-vsc",
   "displayName": "hlchunk.vsc",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Highlight the code chunk around the cursor, like hlchunk.nvim",
   "categories": [
     "Visualization"
